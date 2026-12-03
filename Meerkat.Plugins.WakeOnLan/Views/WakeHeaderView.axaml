@@ -1,0 +1,16 @@
+<UserControl x:Class="Meerkat.Plugins.WakeOnLan.Views.WakeHeaderView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontSize="11">
+    <DockPanel>
+        <Button DockPanel.Dock="Right"
+                Theme="{DynamicResource Overlay.IconButton}"
+                Content="&#xE713;"
+                ToolTip.Tip="Wake-on-LAN settings"
+                Command="{Binding OpenSettingsCommand}" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="WAKE-ON-LAN" />
+            <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="{Binding Summary, StringFormat=' · {0}'}" />
+        </StackPanel>
+    </DockPanel>
+</UserControl>

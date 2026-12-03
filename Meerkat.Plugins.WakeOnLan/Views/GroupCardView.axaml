@@ -1,0 +1,74 @@
+<UserControl x:Class="Meerkat.Plugins.WakeOnLan.Views.GroupCardView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Plugins.WakeOnLan.Views"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <!-- A group on the tab. Its data context is a GroupViewModel. -->
+    <Border Classes="group"
+            BorderBrush="{DynamicResource Overlay.Border}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="12,10"
+            Margin="0,0,0,10">
+        <StackPanel>
+            <DockPanel>
+                <Button Classes="shutdownAll"
+                        DockPanel.Dock="Right"
+                        Content="Shut down all …"
+                        VerticalAlignment="Center"
+                        Margin="8,0,0,0"
+                        Command="{Binding Shutdown.AskCommand}"
+                        IsVisible="{Binding Shutdown.IsAvailable}"
+                        IsEnabled="{Binding Shutdown.CanAsk}" />
+                <Button Classes="wakeAll"
+                        DockPanel.Dock="Right"
+                        Content="Wake all"
+                        VerticalAlignment="Center"
+                        Margin="10,0,0,0"
+                        Command="{Binding WakeAllCommand}" />
+                <StackPanel>
+                    <TextBlock Classes="groupName" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="members"
+                               Text="{Binding MembersText}"
+                               FontSize="11"
+                               Margin="0,2,0,0"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Overlay.TextMuted}" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Classes="refusal"
+                       Text="{Binding Refusal}"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0"
+                       Foreground="{DynamicResource Overlay.Warning}"
+                       IsVisible="{Binding HasRefusal}" />
+
+            <DockPanel Classes="report" Margin="0,8,0,0" IsVisible="{Binding HasReport}">
+                <Button Classes="dismissWake"
+                        DockPanel.Dock="Right"
+                        Theme="{DynamicResource Overlay.IconButton}"
+                        Content="&#xE711;"
+                        FontSize="9"
+                        ToolTip.Tip="Dismiss"
+                        VerticalAlignment="Top"
+                        Margin="8,0,0,0"
+                        Command="{Binding DismissWakeCommand}" />
+                <StackPanel>
+                    <TextBlock Classes="reportText" Text="{Binding ReportText}" TextWrapping="Wrap" />
+                    <TextBlock Classes="groupProgress" Text="{Binding ProgressText}" TextWrapping="Wrap" Margin="0,3,0,0" IsVisible="{Binding HasProgress}" />
+                    <TextBlock Classes="problems"
+                               Text="{Binding ProblemsText}"
+                               TextWrapping="Wrap"
+                               Margin="0,3,0,0"
+                               Foreground="{DynamicResource Overlay.Danger}"
+                               IsVisible="{Binding HasProblems}" />
+                </StackPanel>
+            </DockPanel>
+
+            <views:ProgramRunView Classes="wakeRun" DataContext="{Binding WakeRun}" />
+            <views:ShutdownView DataContext="{Binding Shutdown}" />
+        </StackPanel>
+    </Border>
+</UserControl>

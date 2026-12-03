@@ -1,0 +1,45 @@
+<UserControl x:Class="Meerkat.Plugins.WakeOnLan.Views.WakeSettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Meerkat.Plugins.WakeOnLan.Views">
+    <!-- The groups, and the cards of the tab for setting up only: nothing is woken or shut down from the settings. -->
+    <UserControl.Styles>
+        <Style Selector="Button.wake, Panel.shutdownPlace, views|ShutdownView">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="GROUPS" />
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,10"
+                   Text="A group is woken and shut down as a whole. Programs run on this computer, as you, without a shell and without input: they must not ask for anything. Shutting down is always asked first; what the check program writes is shown with that question. Hotkeys take effect after a restart of Meerkat and are changed on the General page from then on." />
+        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <views:GroupSettingsView />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DockPanel Margin="0,0,0,18">
+            <Button Classes="addGroup" DockPanel.Dock="Right" Content="Add group" Margin="8,0,0,0" Command="{Binding AddGroupCommand}" />
+            <TextBox Classes="newGroupName" Text="{Binding NewGroupName}" PlaceholderText="Name of a new group, e.g. Lab" />
+        </DockPanel>
+
+        <TextBlock Theme="{DynamicResource Overlay.ColumnHeader}" FontSize="10.5" Text="MACHINES" />
+        <TextBlock Theme="{DynamicResource Overlay.Hint}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,10"
+                   Text="Only the MAC address is needed; it is read from a machine that is on when the Wake-on-LAN tab is opened. Waking also has to be switched on in the machine's firmware (BIOS or UEFI) and network card. 255.255.255.255 leaves by one network card of this computer only: if nothing arrives, enter the broadcast address of the machine's network, such as 192.168.1.255, or send from a machine in that network (it needs python3 and no root)." />
+        <ItemsControl ItemsSource="{Binding Machines}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <views:MachineCardView />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Theme="{DynamicResource Overlay.Hint}" Text="No machine is entered yet." IsVisible="{Binding IsEmpty}" />
+        <Button Content="Open Machines page" HorizontalAlignment="Left" Command="{Binding OpenMachinesCommand}" />
+    </StackPanel>
+</UserControl>

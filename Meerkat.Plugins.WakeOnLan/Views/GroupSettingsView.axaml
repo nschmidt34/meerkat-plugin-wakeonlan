@@ -1,0 +1,102 @@
+<UserControl x:Class="Meerkat.Plugins.WakeOnLan.Views.GroupSettingsView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Overlay.Text}"
+             FontSize="12">
+    <!-- A group in the settings. Its data context is a GroupViewModel. -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.fieldLabel">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.TextMuted}" />
+            <Setter Property="Margin" Value="0,10,0,3" />
+        </Style>
+        <Style Selector="TextBox.arguments">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="MaxHeight" Value="90" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="groupSettings"
+            BorderBrush="{DynamicResource Overlay.Border}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="12,4,12,10"
+            Margin="0,0,0,10">
+        <StackPanel>
+            <TextBlock Classes="fieldLabel" Text="Name" />
+            <TextBox Classes="groupName" Text="{Binding NameText, UpdateSourceTrigger=LostFocus}" />
+
+            <TextBlock Classes="fieldLabel" Text="Machines, woken from the top down" />
+            <ItemsControl ItemsSource="{Binding Members}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Classes="member">
+                            <Button Classes="down" DockPanel.Dock="Right" Content="Down" FontSize="11" Margin="6,0,0,0"
+                                    Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}" IsVisible="{Binding IsMember}" />
+                            <Button Classes="up" DockPanel.Dock="Right" Content="Up" FontSize="11"
+                                    Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}" IsVisible="{Binding IsMember}" />
+                            <CheckBox Classes="isMember" IsChecked="{Binding IsMember}" Content="{Binding Title}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="fieldLabel" Text="Shutdown program (full path)" />
+                <TextBox Classes="shutdownProgram" Grid.Row="1" Text="{Binding ShutdownProgramText, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="none: not offered" FontFamily="{DynamicResource Overlay.MonoFont}" VerticalAlignment="Top" />
+                <TextBlock Classes="fieldLabel" Grid.Column="2" Text="Arguments, one per line" />
+                <TextBox Classes="arguments shutdownArguments" Grid.Row="1" Grid.Column="2" Text="{Binding ShutdownArgumentsText, UpdateSourceTrigger=LostFocus}"
+                         FontFamily="{DynamicResource Overlay.MonoFont}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="fieldLabel" Text="Check before shutting down" />
+                <TextBox Classes="checkProgram" Grid.Row="1" Text="{Binding CheckProgramText, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="none" FontFamily="{DynamicResource Overlay.MonoFont}" VerticalAlignment="Top" />
+                <TextBlock Classes="fieldLabel" Grid.Column="2" Text="Arguments, one per line" />
+                <TextBox Classes="arguments checkArguments" Grid.Row="1" Grid.Column="2" Text="{Binding CheckArgumentsText, UpdateSourceTrigger=LostFocus}"
+                         FontFamily="{DynamicResource Overlay.MonoFont}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="fieldLabel" Text="Wake program, run after the packets" />
+                <TextBox Classes="wakeProgram" Grid.Row="1" Text="{Binding WakeProgramText, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="none" FontFamily="{DynamicResource Overlay.MonoFont}" VerticalAlignment="Top" />
+                <TextBlock Classes="fieldLabel" Grid.Column="2" Text="Arguments, one per line" />
+                <TextBox Classes="arguments wakeArguments" Grid.Row="1" Grid.Column="2" Text="{Binding WakeArgumentsText, UpdateSourceTrigger=LostFocus}"
+                         FontFamily="{DynamicResource Overlay.MonoFont}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="fieldLabel" Text="Hotkey: wake all" />
+                <TextBox Classes="wakeHotkey" Grid.Row="1" Text="{Binding WakeHotkeyText, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="none, e.g. Ctrl+Alt+Shift+W" />
+                <TextBlock Classes="fieldLabel" Grid.Column="2" Text="Hotkey: shut down all (asks first)" />
+                <TextBox Classes="shutdownHotkey" Grid.Row="1" Grid.Column="2" Text="{Binding ShutdownHotkeyText, UpdateSourceTrigger=LostFocus}"
+                         PlaceholderText="none, e.g. Ctrl+Alt+Shift+Q" />
+            </Grid>
+
+            <TextBlock Classes="groupError"
+                       Text="{Binding Error}"
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Margin="0,8,0,0"
+                       Foreground="{DynamicResource Overlay.Danger}"
+                       IsVisible="{Binding HasError}" />
+            <TextBlock Classes="groupWarning"
+                       Text="{Binding Warning}"
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Margin="0,8,0,0"
+                       Foreground="{DynamicResource Overlay.Warning}"
+                       IsVisible="{Binding HasWarning}" />
+
+            <Button Classes="removeGroup" Content="Remove group" HorizontalAlignment="Left" Margin="0,10,0,0"
+                    Command="{Binding AskToRemoveCommand}" IsVisible="{Binding !IsRemoving}" />
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" IsVisible="{Binding IsRemoving}">
+                <TextBlock Text="Remove this group? The machines stay." VerticalAlignment="Center" />
+                <Button Classes="remove" Content="Remove" Margin="10,0,0,0" Command="{Binding RemoveCommand}" />
+                <Button Classes="keep" Content="Keep" Margin="8,0,0,0" Command="{Binding KeepCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

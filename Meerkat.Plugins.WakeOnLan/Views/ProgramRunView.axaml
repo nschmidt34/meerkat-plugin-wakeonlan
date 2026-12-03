@@ -1,0 +1,39 @@
+<UserControl x:Class="Meerkat.Plugins.WakeOnLan.Views.ProgramRunView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A program that runs or ran: what became of it, and the last it wrote. Its data context is a ProgramRunViewModel. -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.runText.failed">
+            <Setter Property="Foreground" Value="{DynamicResource Overlay.Danger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Classes="programRun" Margin="0,8,0,0" IsVisible="{Binding IsShown}">
+        <DockPanel>
+            <Button Classes="dismissRun"
+                    DockPanel.Dock="Right"
+                    Theme="{DynamicResource Overlay.IconButton}"
+                    Content="&#xE711;"
+                    FontSize="9"
+                    ToolTip.Tip="Dismiss"
+                    Margin="8,0,0,0"
+                    Command="{Binding DismissCommand}"
+                    IsVisible="{Binding !IsRunning}" />
+            <TextBlock Classes="runText" Classes.failed="{Binding IsFailure}" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+        <ProgressBar Theme="{DynamicResource Overlay.Meter}" IsIndeterminate="{Binding IsRunning}" IsVisible="{Binding IsRunning}" Margin="0,6,0,0" />
+        <Border Background="{DynamicResource Overlay.SurfaceRaised}"
+                CornerRadius="6"
+                Padding="10,7"
+                Margin="0,6,0,0"
+                IsVisible="{Binding HasOutput}">
+            <ScrollViewer MaxHeight="150">
+                <SelectableTextBlock Classes="runOutput"
+                                     Text="{Binding Output}"
+                                     TextWrapping="Wrap"
+                                     FontFamily="{DynamicResource Overlay.MonoFont}"
+                                     FontSize="10.5" />
+            </ScrollViewer>
+        </Border>
+    </StackPanel>
+</UserControl>
