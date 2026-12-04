@@ -14,7 +14,7 @@ public static class MagicPacket
     private const int Repetitions = 16;
 
     // Not [GeneratedRegex], here and elsewhere: the names it generates depend on the folder of the build, and
-    // a Meerkat with plugin approval approves exactly the bytes of the plugin.
+    // the same sources are meant to give the same bytes.
     private static readonly Regex MacPattern = new(@"^[0-9A-Fa-f]{2}([:\-]?)(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\z", RegexOptions.CultureInvariant);
 
     // IPAddress.TryParse also takes "10" or "192.168.1", which nobody means.
