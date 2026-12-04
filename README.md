@@ -110,13 +110,10 @@ This replaces the folder `~/.local/share/Meerkat/plugins/Meerkat.Plugins.WakeOnL
 where that is set; another place with `-p:PluginsDirectory=…`). To remove the plugin, quit Meerkat and delete
 that folder.
 
-**Approval.** The branch named above loads whatever is in the plugins folder **without asking**. Builds of
-Meerkat that also contain [#38](https://github.com/dominique-boerner/meerkat/pull/38) and
-[#51](https://github.com/dominique-boerner/meerkat/pull/51) load a plugin only after you approved it: in the
-settings, on the *General* page, *Approve*, then *Restart Meerkat*; again after any of its files changed.
+**No approval step.** Meerkat loads whatever is in the plugins folder **without asking**.
 
-A plugin runs inside Meerkat with all your rights. Approval is not a sandbox, and the secret store does not
-separate plugins from each other. Until this plugin is loaded, nothing of it is offered.
+A plugin runs inside Meerkat with all your rights, and the secret store does not separate plugins from each
+other. Install only what you trust.
 
 ## Groups and shutting down
 
