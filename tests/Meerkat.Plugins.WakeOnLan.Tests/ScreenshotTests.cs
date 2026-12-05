@@ -8,18 +8,14 @@ using Meerkat.Plugins.WakeOnLan.Settings;
 using Meerkat.Plugins.WakeOnLan.ViewModels;
 using Meerkat.Plugins.WakeOnLan.Views;
 using Meerkat.Ssh;
-using Meerkat.Widgets.Server.Monitoring;
-using Meerkat.Widgets.Server.Settings;
-using Meerkat.Widgets.Server.ViewModels;
-using Meerkat.Widgets.Server.Views;
 
 namespace Meerkat.Plugins.WakeOnLan.Tests;
 
 /// <summary>
-/// Pictures of the tab, its settings and the Server cards on made-up machines, written to the folder
-/// MEERKAT_SCREENSHOTS names. Without that variable nothing is drawn.
+/// Pictures of the tab and its settings (with -p:ServerWidgetTests=true also of the Server cards) on made-up
+/// machines, written to the folder MEERKAT_SCREENSHOTS names. Without that variable nothing is drawn.
 /// </summary>
-public class ScreenshotTests
+public partial class ScreenshotTests
 {
     private const double PanelWidth = 592;
 
@@ -59,34 +55,6 @@ public class ScreenshotTests
         settings.All<MachineCardView>().First().Classed<ToggleButton>("configure").IsChecked = true;
         Save("settings", settings);
         settings.Close();
-
-        // The Server tab: the button on the cards of machines that are off, from this plugin.
-        var server = await DemoAsync();
-        server.Store.Save("server", new ServerWidgetSettings
-        {
-            Machines =
-            [
-                new() { MachineId = "tower", MayBeOff = true },
-                new() { MachineId = "nas", MayBeOff = true },
-                new() { MachineId = "relay" },
-            ],
-        });
-        server.Overlay.Set(isVisible: false, isPanelOpen: false);
-        var widget = new ServerWidgetViewModel(
-            new DemoProbe(), new ServerSettingsSource(server.Store, server.Machines), server.Overlay, server.Overlay, server.Clock,
-            machineActions: new ServerWidgetTests.Offers(server.Widget));
-        widget.Start();
-        foreach (var host in widget.Hosts.ToList())
-        {
-            await widget.CheckAsync(host, CancellationToken.None);
-        }
-
-        var cards = Panel(new ServerHeaderView { DataContext = widget }, new ServerWidgetView { DataContext = widget });
-        Save("server-cards", cards);
-        cards.All<Button>().First(button => button.Classes.Contains("offlineAction") && button.IsEffectivelyVisible).Command!.Execute(null);
-        Save("server-cards-woken", cards);
-        cards.Close();
-        await widget.StopAsync();
     });
 
     [Fact]
@@ -206,19 +174,5 @@ public class ScreenshotTests
         using var picture = new RenderTargetBitmap(new PixelSize((int)(size.Width * 2), (int)(size.Height * 2)), new Vector(192, 192));
         picture.Render(window);
         picture.Save(Path.Combine(Folder!, name + ".png"), new PngBitmapEncoderOptions());
-    }
-
-    private sealed class DemoProbe : IServerProbe
-    {
-        public Task<HostSnapshot> ProbeAsync(ServerHost host, HostKeyPolicy policy, CancellationToken cancellationToken, string? password = null) =>
-            host.Name == "pi"
-                ? Task.FromResult(new HostSnapshot(
-                    "Debian GNU/Linux 13", TimeSpan.FromDays(12), 0.2, 0.2, 0.1, 4, new CpuTimes(1000, 900),
-                    4L << 30, 3L << 30, 64_000_000_000, 21_000_000_000, [], TimeSpan.FromMilliseconds(12)))
-                : Task.FromException<HostSnapshot>(new ProbeException(ProbeFailureKind.Unreachable, "SSH timeout") { IsNoAnswer = true });
-
-        public Task<HostSnapshot> TrustHostKeyAsync(ServerHost host, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public void OpenTerminal(ServerHost host) => throw new NotSupportedException();
     }
 }

@@ -5,6 +5,8 @@
 Parts of this repository are derived from Meerkat (https://github.com/dominique-boerner/meerkat), including its
 Linux draft (https://github.com/nschmidt34/meerkat, branch `pr/10-machine-menu-entries-v2`):
 
+- `.github/workflows/release.yml`: the release workflow of Meerkat's plugin template, with the path of the
+  project changed
 - `Meerkat.Plugins.WakeOnLan/Programs/LinuxSpawn.cs`: adapted from
   `src/Meerkat.Widgets.Server/Programs/LinuxSpawn.cs`.
 - `Meerkat.Plugins.WakeOnLan/Programs/ProgramRunner.cs` and the expansion of `~` in `ProgramCommand.cs`: parts
@@ -42,10 +44,11 @@ SOFTWARE.
 ## NuGet packages
 
 None of their code is part of this repository; the build downloads them. The plugin is built against the first
-two, which Meerkat brings; the others are used by the tests only.
+three, which Meerkat brings; the others are used by the tests only.
 
 | Package | Version | Licence | Copyright holder |
 |---|---|---|---|
+| DominiqueBoerner.Meerkat.Abstractions, DominiqueBoerner.Meerkat.Ssh | 2.0.0 | MIT | Meerkat contributors |
 | Avalonia | 12.2.1 | MIT | The AvaloniaUI Project |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | .NET Foundation and Contributors |
 | Avalonia.Headless, Avalonia.Skia | 12.2.1 | MIT | The AvaloniaUI Project |

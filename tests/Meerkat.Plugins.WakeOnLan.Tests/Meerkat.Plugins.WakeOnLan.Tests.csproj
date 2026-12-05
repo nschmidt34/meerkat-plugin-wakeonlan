@@ -14,11 +14,26 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MeerkatSource)' == ''">
+    <PackageReference Include="DominiqueBoerner.Meerkat.Abstractions" Version="$(ContractsVersion)" />
+    <PackageReference Include="DominiqueBoerner.Meerkat.Ssh" Version="$(ContractsVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MeerkatSource)' != ''">
+    <ProjectReference Include="$(MeerkatRoot)src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
+    <ProjectReference Include="$(MeerkatRoot)src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
+  </ItemGroup>
+  <!--
+    The tests with the Server widget, whose cards show "Wake": the two are tried together. The widget is no
+    package and has to show what plugins offer for a machine, so these tests are built only when asked for:
+    -p:MeerkatSource=/path/to/such/a/tree -p:ServerWidgetTests=true
+  -->
+  <ItemGroup Condition="'$(ServerWidgetTests)' != 'true'">
+    <Compile Remove="Server*Tests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ServerWidgetTests)' == 'true'">
+    <ProjectReference Include="$(MeerkatRoot)src/Meerkat.Widgets.Server/Meerkat.Widgets.Server.csproj" />
+  </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="$(MeerkatRoot)linux/src/Meerkat.Abstractions/Meerkat.Abstractions.csproj" />
-    <ProjectReference Include="$(MeerkatRoot)linux/src/Meerkat.Ssh/Meerkat.Ssh.csproj" />
-    <!-- The widget whose cards show "Wake": the two are tried together. -->
-    <ProjectReference Include="$(MeerkatRoot)linux/src/Meerkat.Widgets.Server/Meerkat.Widgets.Server.csproj" />
     <ProjectReference Include="../../Meerkat.Plugins.WakeOnLan/Meerkat.Plugins.WakeOnLan.csproj" />
   </ItemGroup>
 </Project>

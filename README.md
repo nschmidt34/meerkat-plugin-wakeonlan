@@ -10,6 +10,7 @@ It is a separate plugin: not part of Meerkat and not endorsed by the Meerkat pro
 
 - While it is switched on, the Server widget has a "Wake" button on the card of a machine that is off or
   not reachable, "Wake" in the menu of the card and "Wake server" in the action search.
+  This needs a Meerkat whose Server widget shows it, see [Requirements](#requirements).
 - Its tab lists the machines with their MAC address, wakes one, shows how long it has been waited for it
   to answer over SSH, and keeps a log of what was sent and what happened. A machine that does not come up
   in time raises a card.
@@ -44,12 +45,18 @@ in the packet, as Wake-on-LAN works that way.
 
 ## Requirements
 
-- **Linux only.** There is no Windows view; the plugin does not load in the Windows app of Meerkat.
-- A build of Meerkat that contains the draft pull requests
-  [dominique-boerner/meerkat#50](https://github.com/dominique-boerner/meerkat/pull/50) (the Linux app) and
-  [#60](https://github.com/dominique-boerner/meerkat/pull/60) (actions for a machine, contracts 1.6).
-  **Neither is merged or part of any release.** The contracts are not on nuget.org in that version, so the
-  plugin is built against a source tree.
+- **Meerkat 2.0.0 or later** (widget contracts 2.x); an earlier Meerkat does not load this plugin. The downloads of
+  Meerkat are for Windows; on Linux it is built from source, see [Install](#install).
+- **Linux only.** The plugin calls Linux directly: it starts programs with `posix_spawn`, reads `/proc/net/arp` and
+  keeps its files in the folders of XDG. Meerkat on another system loads it as well; there the widget says that
+  it needs Linux and does nothing.
+- **For what it offers on the Server tab, a Meerkat that shows it.** The plugin hands its actions for a machine to
+  Meerkat through the contracts 2.0, but the Server widget of Meerkat 2.0.0 does not show them yet. *Wake* and *Shut
+  down …* on the Server tab, the *Wake* button on the card of a machine that is off, and both in the action search
+  appear only with a Meerkat whose Server widget does ([issue
+  #46](https://github.com/dominique-boerner/meerkat/issues/46), [pull request
+  #60](https://github.com/dominique-boerner/meerkat/pull/60), not merged when this was written). The plugin's own
+  tab works without that.
 - The .NET 10 SDK.
 - On this computer:
   - `ssh` (the OpenSSH client);
@@ -66,41 +73,41 @@ in the packet, as Wake-on-LAN works that way.
 
 ## Build
 
-From an empty folder, with the source of Meerkat and this repository side by side:
+The contracts of Meerkat come as packages from nuget.org, so this repository is all it takes:
 
 ```sh
-git clone --branch pr/10-machine-menu-entries-v2 https://github.com/nschmidt34/meerkat.git
-git clone https://github.com/nschmidt34/meerkat-plugin-wakeonlan.git meerkat-plugin-wakeonlan
+git clone https://github.com/nschmidt34/meerkat-plugin-wakeonlan.git
 cd meerkat-plugin-wakeonlan
 dotnet test Meerkat.Plugins.WakeOnLan.slnx -c Release
 ```
 
-It was built against commit `c55bc43` of that branch. The branch may be rebased, or disappear once the pull
-requests are merged or closed.
-
-A folder `meerkat` next to this repository is used by default. For a tree elsewhere, give
-`-p:MeerkatSource=/path/to/meerkat`, or put a file `Local.props` next to this README (kept out of git):
+To build against a source tree of Meerkat instead, give `-p:MeerkatSource=/full/path/to/meerkat`, or put a file
+`Local.props` next to this README (kept out of git):
 
 ```xml
 <Project>
   <PropertyGroup>
-    <MeerkatSource>/path/to/meerkat</MeerkatSource>
+    <MeerkatSource>/full/path/to/meerkat</MeerkatSource>
   </PropertyGroup>
 </Project>
 ```
 
+The tests with the Server widget (the button on its cards) are not part of that: they need a Meerkat tree whose
+Server widget shows what plugins offer for a machine, and are built with
+`-p:MeerkatSource=/path/to/such/a/tree -p:ServerWidgetTests=true`.
+
 ## Install
 
-First get Meerkat itself from the same tree, if you do not run it yet:
+Meerkat itself, if you do not run it yet (the SDK it asks for is 10.0.404 or later):
 
 ```sh
-cd ../meerkat
-linux/publish.sh
-linux/artifacts/publish/linux-x64/install.sh
-cd ../meerkat-plugin-wakeonlan
+git clone --branch v2.0.0 https://github.com/dominique-boerner/meerkat.git
+dotnet publish meerkat/src/Meerkat.App -c Release -o ~/meerkat-app
+~/meerkat-app/Meerkat
 ```
 
-Then quit Meerkat, install the plugin and start Meerkat again:
+Then quit Meerkat (its tray menu, or `~/meerkat-app/Meerkat quit`), install the plugin from the folder of this
+repository, and start Meerkat again:
 
 ```sh
 dotnet build Meerkat.Plugins.WakeOnLan/Meerkat.Plugins.WakeOnLan.csproj -c Release -t:InstallPlugin
@@ -191,15 +198,24 @@ from this computer.
   temporary files where that is not set), removed when the program ends. If Meerkat quit first, the file stays.
 
 When the plugin first reads its settings, it also looks into the section of the Server widget for
-`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. The Meerkat tree named above
+`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. Meerkat 2.0.0
 does not write these, so there is normally nothing to copy. The settings of the Server widget are not changed.
 
 ## Pictures
 
-With `MEERKAT_SCREENSHOTS=/some/folder` set, `dotnet test` also draws the tab, the groups, the settings and the
+With `MEERKAT_SCREENSHOTS=/some/folder` set, `dotnet test` also draws the tab, the groups, the settings and
+(with `-p:ServerWidgetTests=true`, see [Build](#build)) the
 Server cards on made-up machines into that folder.
 
 ## What is tested and what is not
+
+**Since the move to Meerkat 2.0.0** only this was done: the automated tests, against the packages of nuget.org
+and against the source of Meerkat, and a trial on a virtual X server (Xvfb with openbox, not a real desktop):
+the plugin, packed as a release packs it, was loaded by Meerkat built from the tag `v2.0.0` with an empty home
+folder, was listed as active on the *Plugins* page and showed its tab. Nothing was set up there: no real
+machine, printer or program was reached. It was never built into or run in Meerkat on Windows. **Any real use
+described below was before the move**, with a build against the draft pull requests that led to Meerkat's Linux
+app.
 
 **Automated tests** run without a display and reach no machine. SSH, the sending of packets, the programs and
 the clock are stand-ins, and the settings and the secret store are kept in memory. A few tests are more real:
@@ -207,8 +223,8 @@ harmless scripts in a temporary folder are started by the real program runner, t
 machines run in the local `sh` with made-up `ip`, `ethtool` and `nmcli`, and packets are sent over loopback only
 (also by the `python3` relay command).
 
-**In real use**, on one computer with KDE Plasma on Wayland, with a private build of Meerkat that contains more
-than the branch named above (not with the public branch itself), this worked on real machines:
+**In real use**, on one computer with KDE Plasma on Wayland, with a private build of that draft with further
+changes, this worked on real machines:
 
 - "Wake all" for a group;
 - waking a single Linux machine;

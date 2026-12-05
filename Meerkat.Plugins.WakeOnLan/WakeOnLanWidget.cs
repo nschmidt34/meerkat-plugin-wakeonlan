@@ -1,5 +1,6 @@
 using System.Net;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Meerkat.Abstractions;
 using Meerkat.Plugins.WakeOnLan.Net;
 using Meerkat.Plugins.WakeOnLan.Power;
@@ -22,6 +23,7 @@ public sealed class WakeOnLanWidget : IOverlayWidget
     public const string WidgetId = "wol";
     public const string WakeActionId = "wake";
     public const string ShutdownActionId = "shutdown";
+    private const string NeedsLinux = "Wake-on-LAN works on Linux only: it starts programs and reads neighbours the way Linux does. It does nothing here.";
 
     private readonly WakeSettingsSource _settings;
     private readonly ProgramService _programs;
@@ -30,7 +32,8 @@ public sealed class WakeOnLanWidget : IOverlayWidget
     private readonly WakeService _service;
     private readonly WakeViewModel _viewModel;
     private readonly WakeSettingsPage _settingsPage;
-    private WakeWidgetView? _view;
+    private readonly bool _isLinux;
+    private Control? _view;
     private WakeHeaderView? _headerView;
 
     /// <summary>Meerkat creates the widget of a plugin with the services it offers; the rest is built here.</summary>
@@ -54,6 +57,7 @@ public sealed class WakeOnLanWidget : IOverlayWidget
         MachineRegistry machines,
         Surroundings surroundings)
     {
+        _isLinux = surroundings.IsLinux;
         var settings = new WakeSettingsSource(settingsStore, secretStore);
         _settings = settings;
         _overlayCommands = overlayCommands;
@@ -80,17 +84,28 @@ public sealed class WakeOnLanWidget : IOverlayWidget
 
     public string Icon => "";
 
-    public Control View => _view ??= new WakeWidgetView { DataContext = _viewModel };
+    public Control View => _view ??= _isLinux
+        ? new WakeWidgetView { DataContext = _viewModel }
+        : new TextBlock { Text = NeedsLinux, TextWrapping = TextWrapping.Wrap };
 
     public Control HeaderView => _headerView ??= new WakeHeaderView { DataContext = _viewModel };
 
+    Control? IOverlayWidget.HeaderView => _isLinux ? HeaderView : null;
+
     public IWidgetSettingsPage SettingsPage => _settingsPage;
+
+    IWidgetSettingsPage? IOverlayWidget.SettingsPage => _isLinux ? SettingsPage : null;
 
     /// <summary>Only while a program runs or a machine is being waited for.</summary>
     public WidgetStatus? Status
     {
         get
         {
+            if (!_isLinux)
+            {
+                return new WidgetStatus("Wake", "needs Linux", WidgetSeverity.Warning);
+            }
+
             var running = _programs.Runs
                 .Where(run => run.State == ProgramRunState.Running)
                 .OrderBy(run => run.Purpose == ProgramPurpose.ShutDown ? 0 : 1)
@@ -124,6 +139,11 @@ public sealed class WakeOnLanWidget : IOverlayWidget
         get
         {
             var hotkeys = new List<WidgetHotkey>();
+            if (!_isLinux)
+            {
+                return hotkeys;
+            }
+
             foreach (var group in _settings.Groups)
             {
                 var id = group.Id;
@@ -262,6 +282,13 @@ public sealed class WakeOnLanWidget : IOverlayWidget
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        // Elsewhere the widget stays off: nothing is offered for a machine, and nothing is read or sent.
+        if (!_isLinux)
+        {
+            OnChanged(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
         _service.IsEnabled = true;
         _viewModel.Start();
         OnChanged(this, EventArgs.Empty);
@@ -291,6 +318,9 @@ internal sealed record Surroundings(
     Func<string, CancellationToken, Task<IPAddress[]>> Resolve,
     IProgramRunner Programs)
 {
+    /// <summary>Whether this is the system the widget is written for.</summary>
+    public bool IsLinux { get; init; } = OperatingSystem.IsLinux();
+
     public static Surroundings System => new(
         new UdpPacketSender(),
         TimeProvider.System,
