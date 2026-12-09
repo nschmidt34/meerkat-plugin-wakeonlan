@@ -402,7 +402,7 @@ public sealed partial class GroupViewModel : ObservableObject
         {
             if (!string.IsNullOrWhiteSpace(path) && !ProgramCommand.IsFullPath(path.Trim()))
             {
-                return $"'{path.Trim()}' is not a full path such as /usr/local/bin/name or ~/.local/bin/name.";
+                return $"'{path.Trim()}' is not a full path such as {ProgramCommand.FullPathExample}.";
             }
         }
 

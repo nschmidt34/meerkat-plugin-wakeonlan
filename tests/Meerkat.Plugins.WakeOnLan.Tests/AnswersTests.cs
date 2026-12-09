@@ -22,6 +22,50 @@ public class AnswersTests
     public void Neighbour_IsTakenOnlyWhereTheTableIsSure(string address, string? expected) =>
         Assert.Equal(expected, Answers.ReadNeighbour(Table, IPAddress.Parse(address))?.ToString());
 
+    // What "arp -a" tells on Windows, with the type of an entry in English and in German.
+    private const string WindowsTable = """
+
+        Interface: 192.168.1.30 --- 0x7
+          Internet Address      Physical Address      Type
+          192.168.1.1           aa-bb-cc-dd-ee-11     dynamic
+          192.168.1.20          aa-bb-cc-dd-ee-01     dynamisch
+          192.168.1.21          00-00-00-00-00-00     invalid
+          192.168.1.22          aa-bb-cc-dd-ee-02     dynamic
+          192.168.1.255         ff-ff-ff-ff-ff-ff     static
+          224.0.0.22            01-00-5e-00-00-16     static
+
+        Interface: 10.0.0.30 --- 0x9
+          Internet Address      Physical Address      Type
+          192.168.1.22          aa-bb-cc-dd-ee-03     dynamic
+          192.168.1.1           aa-bb-cc-dd-ee-11     dynamic
+        """;
+
+    [Theory]
+    [InlineData("192.168.1.1", "AABBCCDDEE11")]
+    [InlineData("192.168.1.20", "AABBCCDDEE01")]
+    [InlineData("192.168.1.21", null)]
+    [InlineData("192.168.1.22", null)]
+    [InlineData("192.168.1.255", null)]
+    [InlineData("224.0.0.22", null)]
+    [InlineData("192.168.1.2", null)]
+    public void Neighbour_IsReadFromTheTableOfWindowsToo(string address, string? expected) =>
+        Assert.Equal(expected, Answers.ReadNeighbour(WindowsTable.Replace("\r", string.Empty, StringComparison.Ordinal), IPAddress.Parse(address))?.ToString());
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n\nNo ARP Entries Found.\n")]
+    [InlineData("192.168.1.20 aa-bb-cc-dd-ee-01")]
+    public void Neighbour_IsNotMadeUp(string table) => Assert.Null(Answers.ReadNeighbour(table, IPAddress.Parse("192.168.1.20")));
+
+    [Fact]
+    public void Neighbour_OfTheTableOfThisComputer_IsReadWithoutFailing()
+    {
+        var table = Meerkat.Plugins.WakeOnLan.Waking.MachineInspector.ReadSystemNeighbours();
+
+        Assert.NotNull(table);
+        _ = Answers.ReadNeighbour(table, IPAddress.Parse("192.168.1.20"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("mac=aa:bb:cc:dd:ee:01")]

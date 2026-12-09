@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Meerkat.Plugins.WakeOnLan/Meerkat.Plugins.WakeOnLan.csproj" />
+  <Project Path="tests/Meerkat.Plugins.WakeOnLan.TestTool/Meerkat.Plugins.WakeOnLan.TestTool.csproj" />
   <Project Path="tests/Meerkat.Plugins.WakeOnLan.Tests/Meerkat.Plugins.WakeOnLan.Tests.csproj" />
 </Solution>

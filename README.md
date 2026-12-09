@@ -1,7 +1,7 @@
 # Meerkat.Plugins.WakeOnLan
 
-The widget "Wake-on-LAN" (id `wol`) for [Meerkat](https://github.com/dominique-boerner/meerkat) on Linux,
-loaded as a plugin. It wakes the machines of the shared *Machines* page, alone or in groups, and shuts them
+The widget "Wake-on-LAN" (id `wol`) for [Meerkat](https://github.com/dominique-boerner/meerkat) on Linux and
+Windows, loaded as a plugin. It wakes the machines of the shared *Machines* page, alone or in groups, and shuts them
 down with a program of your own.
 
 It is a separate plugin: not part of Meerkat and not endorsed by the Meerkat project.
@@ -45,31 +45,32 @@ in the packet, as Wake-on-LAN works that way.
 
 ## Requirements
 
-- **Meerkat 2.0.0 or later** (widget contracts 2.x); an earlier Meerkat does not load this plugin. The downloads of
-  Meerkat are for Windows; on Linux it is built from source, see [Install](#install).
-- **Linux only.** The plugin calls Linux directly: it starts programs with `posix_spawn`, reads `/proc/net/arp` and
-  keeps its files in the folders of XDG. Meerkat on another system loads it as well; there the widget says that
-  it needs Linux and does nothing.
-- **For what it offers on the Server tab, a Meerkat that shows it.** The plugin hands its actions for a machine to
-  Meerkat through the contracts 2.0, but the Server widget of Meerkat 2.0.0 does not show them yet. *Wake* and *Shut
-  down …* on the Server tab, the *Wake* button on the card of a machine that is off, and both in the action search
-  appear only with a Meerkat whose Server widget does ([issue
-  #46](https://github.com/dominique-boerner/meerkat/issues/46), [pull request
-  #60](https://github.com/dominique-boerner/meerkat/pull/60), not merged when this was written). The plugin's own
-  tab works without that.
+- **Meerkat 2.7.0 or later** (widget contracts 2.3, as the plugin adds its actions for machines through
+  `IMeerkatApp.Machines`, which came with 2.1); an earlier Meerkat does not load this plugin. Meerkat is
+  downloaded for Windows and for Linux; building it from source is described under [Install](#install).
+- **Linux or Windows**, from the same files. Where the two differ the plugin asks the system it runs on: it starts
+  programs with `posix_spawn` on Linux and with `CreateProcess` on Windows, reads `/proc/net/arp` on Linux and
+  the output of `arp -a` on Windows, and keeps its files in the folders of XDG on Linux and below
+  `%LocalAppData%` on Windows. Meerkat on another system loads it as well; there the widget says that it needs
+  Linux or Windows and does nothing.
+- **What it offers on the Server tab** (*Wake* and *Shut down …* in the menu of a card, the *Wake* button on the
+  card of a machine that is off, and both in the action search) is shown by the Server widget of Meerkat 2.7.0
+  and later. The plugin adds these actions while the widget is switched on and takes them back when it is
+  switched off. The plugin's own tab does not depend on that.
 - The .NET 10 SDK.
 - On this computer:
   - `ssh` (the OpenSSH client);
-  - glibc, version 2.29 or newer (programs are started with `posix_spawn`);
-  - for a SecureOn password only: `secret-tool` (package `libsecret-tools` on Ubuntu) and a keyring that
-    offers the Secret Service;
+  - on Linux, glibc version 2.29 or newer (programs are started with `posix_spawn`);
+  - for a SecureOn password only, on Linux: `secret-tool` (package `libsecret-tools` on Ubuntu) and a keyring
+    that offers the Secret Service; on Windows Meerkat keeps it in the Credential Manager;
   - the programs you name for waking, checking and shutting down.
 - On the machines to wake: Wake-on-LAN switched on in the firmware (BIOS or UEFI) and for the network card.
 - For waiting until a machine is up: an SSH server on it. Without one, set the wait to 0.
 - For reading the MAC address and checking Wake-on-LAN over SSH: a Linux with `sh`, `cat` and `ip`;
   `ethtool` and `nmcli` are asked too where they are there.
 - On a machine that sends the packet for another one: an SSH server and `python3`.
-- The tests need `sh` and `python3` on this computer.
+- The tests need no more than the .NET SDK, apart from the few that run the scripts meant for other machines:
+  those need `sh` and `python3` and do nothing without `/bin/sh`.
 
 ## Build
 
@@ -101,21 +102,21 @@ Server widget shows what plugins offer for a machine, and are built with
 Meerkat itself, if you do not run it yet (the SDK it asks for is 10.0.404 or later):
 
 ```sh
-git clone --branch v2.0.0 https://github.com/dominique-boerner/meerkat.git
+git clone --branch v2.7.0 https://github.com/dominique-boerner/meerkat.git
 dotnet publish meerkat/src/Meerkat.App -c Release -o ~/meerkat-app
 ~/meerkat-app/Meerkat
 ```
 
-Then quit Meerkat (its tray menu, or `~/meerkat-app/Meerkat quit`), install the plugin from the folder of this
+On Windows, take the download of Meerkat instead of building it. Then quit Meerkat (its tray menu, or `~/meerkat-app/Meerkat quit`), install the plugin from the folder of this
 repository, and start Meerkat again:
 
 ```sh
 dotnet build Meerkat.Plugins.WakeOnLan/Meerkat.Plugins.WakeOnLan.csproj -c Release -t:InstallPlugin
 ```
 
-This replaces the folder `~/.local/share/Meerkat/plugins/Meerkat.Plugins.WakeOnLan` (below `$XDG_DATA_HOME`
-where that is set; another place with `-p:PluginsDirectory=…`). To remove the plugin, quit Meerkat and delete
-that folder.
+This replaces the folder `~/.local/share/Meerkat/plugins/Meerkat.Plugins.WakeOnLan` on Linux (below
+`$XDG_DATA_HOME` where that is set) or `%LocalAppData%\Meerkat\plugins\Meerkat.Plugins.WakeOnLan` on Windows;
+another place with `-p:PluginsDirectory=…`. To remove the plugin, quit Meerkat and delete that folder.
 
 **No approval step.** Meerkat loads whatever is in the plugins folder **without asking**.
 
@@ -141,11 +142,17 @@ search.
 **The plugin cannot shut a machine down by itself**, and asks for no rights on any machine for it. It runs the
 program you name on *this* computer:
 
-- A program is given as a full path (`/usr/local/bin/…`, or `~/…` for your home folder) and its arguments,
-  one per line. It is started **without a shell**: each line arrives as one argument; only a leading `~/` (or
-  an argument that is just `~`) is replaced by the home folder.
-- It runs as you, in your home folder, with the environment of Meerkat and `~/.local/bin` on its `PATH`,
-  **without a terminal and without input**. It must not ask anything: a password prompt or "are you sure?"
+- A program is given as a full path (`/usr/local/bin/…` on Linux, `C:\Tools\…` on Windows, or `~/…` for your
+  home folder) and its arguments, one per line. It is started **without a shell**: each line arrives as one
+  argument; only a leading `~/` (or an argument that is just `~`; on Windows `~\` as well) is replaced by the
+  home folder.
+- On Windows it has to be a program, `.exe` or `.com`, and the ending may be left out. A script (`.cmd`,
+  `.bat`, `.ps1`) is not started, as `cmd.exe` would read its arguments once more, which is a shell. To run one,
+  name the program that runs it and give the script as an argument, such as
+  `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` with `-File` and the path of the script.
+- It runs as you, in your home folder, with the environment of Meerkat and `~/.local/bin` (on Windows
+  `~\.local\bin`) first on its `PATH`,
+  **without a terminal, a window and input**. It must not ask anything: a password prompt or "are you sure?"
   fails or ends unanswered.
 - Shutting down is always asked first, with the command that is about to run. If the command is changed while
   the question is open, nothing is run. Closing the panel withdraws the question. The hotkey only puts the
@@ -167,7 +174,7 @@ program you name on *this* computer:
 
 Where none is entered, it is read once the tab is shown: over SSH from a machine that is on (the card the
 connection came in on, or else the one of its default route), or from the neighbour table of this computer
-(`/proc/net/arp`) if the machine does not say. "Read from machine" does the same on request. An address
+(`/proc/net/arp` on Linux, the output of `arp -a` of the system on Windows) if the machine does not say. "Read from machine" does the same on request. An address
 typed in is never replaced without asking.
 
 ## Check Wake-on-LAN
@@ -191,15 +198,18 @@ from this computer.
   password itself, and the groups. Programs and their arguments are stored there as typed, so do not put a
   password or token into an argument.
 - The SecureOn password in the secret store, under `wol/secureon/<machine id>`.
-- The log in `~/.local/state/Meerkat/wakeonlan.log` (below `$XDG_STATE_HOME` where that is set). It names the
-  machines, the MAC and broadcast addresses and ports packets went to, the programs that ran (not their
-  arguments or what they wrote), how all of that ended, and error messages.
-- While a program runs, its output is in a file only you can read below `$XDG_RUNTIME_DIR` (the folder for
-  temporary files where that is not set), removed when the program ends. If Meerkat quit first, the file stays.
+- The log in `~/.local/state/Meerkat/wakeonlan.log` (below `$XDG_STATE_HOME` where that is set) on Linux, in
+  `%LocalAppData%\Meerkat\wakeonlan.log` on Windows. It names the machines, the MAC and broadcast addresses and
+  ports packets went to, the programs that ran (not their arguments or what they wrote), how all of that ended,
+  and error messages.
+- While a program runs, its output is in a file only you can read below `$XDG_RUNTIME_DIR` on Linux (the folder
+  for temporary files where that is not set), in the folder for temporary files of your account on Windows,
+  removed when the program ends. If Meerkat quit first, the file stays.
 
 When the plugin first reads its settings, it also looks into the section of the Server widget for
-`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. Meerkat 2.0.0
-does not write these, so there is normally nothing to copy. The settings of the Server widget are not changed.
+`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. Meerkat does not write these
+any more and its Server widget drops them when it stores its own settings, so there is normally nothing to copy.
+The plugin does not change the settings of the Server widget.
 
 ## Pictures
 
@@ -213,9 +223,13 @@ Server cards on made-up machines into that folder.
 and against the source of Meerkat, and a trial on a virtual X server (Xvfb with openbox, not a real desktop):
 the plugin, packed as a release packs it, was loaded by Meerkat built from the tag `v2.0.0` with an empty home
 folder, was listed as active on the *Plugins* page and showed its tab. Nothing was set up there: no real
-machine, printer or program was reached. It was never built into or run in Meerkat on Windows. **Any real use
+machine, printer or program was reached. **Any real use
 described below was before the move**, with a build against the draft pull requests that led to Meerkat's Linux
 app.
+
+**Since the port to Windows** the automated tests were also run on Windows, which includes starting small test
+programs through `CreateProcess` and reading a sample of the output of `arp -a`. The plugin, built from this source, was loaded by
+Meerkat 2.7.0 on Windows and showed its tab, and nothing there woke or shut down a real machine.
 
 **Automated tests** run without a display and reach no machine. SSH, the sending of packets, the programs and
 the clock are stand-ins, and the settings and the secret store are kept in memory. A few tests are more real:
@@ -244,5 +258,6 @@ This is provided as it is, without warranty of any kind; you use it at your own 
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Parts are derived from Meerkat, among them the way programs are started
-(`Programs/LinuxSpawn.cs`); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT, see [LICENSE](LICENSE). Parts are derived from Meerkat, among them the way programs are started on Linux
+(`Programs/LinuxSpawn.cs`); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The way they are started on
+Windows (`Programs/WindowsSpawn.cs`) does the same with CreateProcess.

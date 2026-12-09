@@ -199,7 +199,7 @@ public class WakingTests
 
         Assert.Empty(setup.Service.Jobs);
         Assert.Null(setup.Widget.Status);
-        Assert.Empty(((IOverlayWidget)setup.Widget).GetMachineActions(new WidgetMachine("tower", "tower", false)));
+        Assert.Empty(setup.App.For(new WidgetMachine("tower", "tower", false)));
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public class WakingTests
     {
         var setup = new Setup();
         IOverlayWidget widget = setup.Widget;
-        Assert.Empty(widget.GetMachineActions(new WidgetMachine("tower", "tower", false)));
+        Assert.Empty(setup.App.For(new WidgetMachine("tower", "tower", false)));
         var changes = 0;
         widget.StatusChanged += (_, _) => changes++;
 
@@ -285,9 +285,9 @@ public class WakingTests
 
         // Widgets that show machines asked before; they are told to ask again.
         Assert.True(changes > 0);
-        Assert.Empty(widget.GetMachineActions(new WidgetMachine("relay", "pi", false)));
-        Assert.Single(widget.GetMachineActions(new WidgetMachine("tower", "tower", true)));
-        var action = Assert.Single(widget.GetMachineActions(new WidgetMachine("tower", "tower", false)));
+        Assert.Empty(setup.App.For(new WidgetMachine("relay", "pi", false)));
+        Assert.Single(setup.App.For(new WidgetMachine("tower", "tower", true)));
+        var action = Assert.Single(setup.App.For(new WidgetMachine("tower", "tower", false)));
         Assert.Equal(
             ("wake", "Wake", "Wake server", true, null, null),
             (action.Id, action.Title, action.SearchTitle, action.ShowOnOfflineCard, action.Confirm, action.Chooser));

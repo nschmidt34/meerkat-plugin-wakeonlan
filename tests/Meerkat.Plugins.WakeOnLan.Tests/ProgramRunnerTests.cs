@@ -1,68 +1,63 @@
-using System.Runtime.Versioning;
+using System.Diagnostics;
 using Meerkat.Plugins.WakeOnLan.Programs;
 
 namespace Meerkat.Plugins.WakeOnLan.Tests;
 
 /// <summary>
-/// The runner on harmless scripts written into a folder of their own, which is also their home. Nothing of the
-/// computer's user is run.
+/// The runner on one harmless stand-in program, copied into a folder of its own, which is also the home. The same
+/// tests run on Linux and on Windows. Nothing of the computer's user is run.
 /// </summary>
-[SupportedOSPlatform("linux")]
 public sealed class ProgramRunnerTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("wol-test-").FullName;
 
-    private LinuxProgramRunner Runner => new(_folder, "/usr/bin:/bin", _folder);
+    private ProgramRunner Runner => new(_folder, Environment.GetEnvironmentVariable("PATH"), _folder);
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private string Script(string name, string body)
-    {
-        var path = Path.Combine(_folder, name);
-        File.WriteAllText(path, "#!/bin/sh\n" + body + "\n");
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return path;
-    }
+    private string Tool(string name) => TestTool.CopyTo(_folder, name);
 
     private async Task<ProgramExit> RunAsync(string program, params string[] arguments)
     {
         var running = Runner.Start(new ProgramCommand { Program = program, Arguments = arguments });
-        return await running.Exit.WaitAsync(TimeSpan.FromSeconds(20));
+        return await running.Exit.WaitAsync(TimeSpan.FromSeconds(30));
     }
+
+    // Nothing of the output is left behind in the folder where it was collected.
+    private void AssertNoOutputLeft() => Assert.Empty(Directory.GetFiles(_folder, "meerkat-wakeonlan-*"));
 
     [Fact]
     public async Task ArgumentsArriveAsTheyAre_WithoutAShell()
     {
-        var program = Script("show", "for a in \"$@\"; do echo \"[$a]\"; done; pwd; cat");
+        var program = Tool("show");
 
-        var result = await RunAsync(program, "a b", "$(echo no); echo no", "*", "~/x");
+        var result = await RunAsync(program, "show", "a b", "$(echo no); echo no", "*", "~/x", "say \"hi\"", @"back\slash\", "");
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal($"[a b]\n[$(echo no); echo no]\n[*]\n[{_folder}/x]\n{_folder}", result.Output);
-        Assert.Equal([program], Directory.GetFiles(_folder));
+        Assert.Equal(
+            $"[a b]\n[$(echo no); echo no]\n[*]\n[{Path.Combine(_folder, "x")}]\n[say \"hi\"]\n[back\\slash\\]\n[]\n{_folder}",
+            result.Output);
+        AssertNoOutputLeft();
     }
 
     [Fact]
     public async Task BothOutputsAndTheExitCodeComeBack_WithoutTerminalCodes()
     {
-        var program = Script("fail", "i=0; while [ $i -lt 30 ]; do echo line $i; i=$((i+1)); done; printf '\\033[31mred\\033[0m\\n' >&2; exit 7");
-
-        var result = await RunAsync(program);
+        var result = await RunAsync(Tool("noisy"), "noisy");
 
         Assert.Equal(7, result.ExitCode);
         var lines = result.Output.Split('\n');
-        Assert.Equal(LinuxProgramRunner.OutputLines, lines.Length);
+        Assert.Equal(ProgramRunner.OutputLines, lines.Length);
         Assert.Equal(("line 29", "red"), (lines[^2], lines[^1]));
     }
 
     [Fact]
     public async Task TildeStandsForTheHomeFolder_AndOwnProgramsAreOnThePath()
     {
-        Directory.CreateDirectory(Path.Combine(_folder, ".local", "bin"));
-        Script(Path.Combine(".local", "bin", "helper-of-the-test"), "echo helped");
-        Script("outer", "helper-of-the-test");
+        TestTool.CopyTo(Path.Combine(_folder, ".local", "bin"), "helper-of-the-test");
+        Tool("outer");
 
-        var result = await RunAsync("~/outer");
+        var result = await RunAsync("~/outer", "call", "helper-of-the-test", "say", "helped");
 
         Assert.Equal((0, "helped"), (result.ExitCode, result.Output));
     }
@@ -70,43 +65,97 @@ public sealed class ProgramRunnerTests : IDisposable
     [Fact]
     public async Task EndingIt_EndsWhatItStartedToo()
     {
-        var program = Script("hang", "sleep 60 & echo $! > child; wait");
-        var running = Runner.Start(new ProgramCommand { Program = program });
+        var running = Runner.Start(new ProgramCommand { Program = Tool("hang"), Arguments = ["hang", Path.Combine(_folder, "child")] });
         var child = Path.Combine(_folder, "child");
-        for (var tries = 0; tries < 200 && !(File.Exists(child) && File.ReadAllText(child).EndsWith('\n')); tries++)
+        for (var tries = 0; tries < 400 && !(File.Exists(child) && File.ReadAllText(child).EndsWith('\n')); tries++)
         {
             await Task.Delay(25);
         }
 
-        var number = File.ReadAllText(child).Trim();
+        var number = int.Parse(File.ReadAllText(child).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.False(IsGone(number));
         running.End();
-        var result = await running.Exit.WaitAsync(TimeSpan.FromSeconds(20));
+        var result = await running.Exit.WaitAsync(TimeSpan.FromSeconds(30));
 
-        Assert.Equal(128 + 9, result.ExitCode);
-
-        // Gone, or only waiting to be collected.
-        var state = $"/proc/{number}/stat";
-        for (var tries = 0; tries < 200 && File.Exists(state) && !File.ReadAllText(state).Contains(") Z", StringComparison.Ordinal); tries++)
+        // 128 and the number of the signal on Linux; on Windows what the program is ended with.
+        Assert.Equal(OperatingSystem.IsWindows() ? 1 : 128 + 9, result.ExitCode);
+        for (var tries = 0; tries < 400 && !IsGone(number); tries++)
         {
             await Task.Delay(25);
         }
 
-        Assert.True(!File.Exists(state) || File.ReadAllText(state).Contains(") Z", StringComparison.Ordinal));
+        Assert.True(IsGone(number));
+    }
+
+    [Fact]
+    public async Task EndingIt_AfterItEnded_DoesNothing()
+    {
+        var running = Runner.Start(new ProgramCommand { Program = Tool("say"), Arguments = ["say", "done"] });
+
+        var result = await running.Exit.WaitAsync(TimeSpan.FromSeconds(30));
+        running.End();
+
+        Assert.Equal((0, "done"), (result.ExitCode, result.Output));
     }
 
     [Fact]
     public void WhatCannotBeRun_IsRefusedWithAReason()
     {
+        // A file that is there but is no program: no ending of a program on Windows, no right to run it on Linux.
         var plain = Path.Combine(_folder, "plain");
         File.WriteAllText(plain, "no");
+        var missing = Path.Combine(_folder, "nowhere", "at", "all");
 
         Assert.Equal("'lab-down' is not a full path.", Assert.Throws<ArgumentException>(() => Runner.Start(new ProgramCommand { Program = "lab-down" })).Message);
-        Assert.Throws<FileNotFoundException>(() => Runner.Start(new ProgramCommand { Program = "/nowhere/at/all" }));
+        Assert.Throws<FileNotFoundException>(() => Runner.Start(new ProgramCommand { Program = missing }));
         Assert.Contains("could not be started", Assert.ThrowsAny<Exception>(() => Runner.Start(new ProgramCommand { Program = plain })).Message, StringComparison.Ordinal);
         Assert.False(Runner.CanRun(plain));
         Assert.False(Runner.CanRun("plain"));
-        Assert.True(Runner.CanRun(Script("ok", "exit 0")));
+        Assert.False(Runner.CanRun(missing));
+        Assert.True(Runner.CanRun(Tool("ok")));
         Assert.True(Runner.CanRun("~/ok"));
-        Assert.Equal(2, Directory.GetFiles(_folder).Length);
+        AssertNoOutputLeft();
+    }
+
+    [Fact]
+    public void OnWindowsOnlyProgramsAreRun_NotScripts()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // "script.cmd" would be read by cmd.exe, which reads its arguments once more: that is a shell.
+        File.WriteAllText(Path.Combine(_folder, "script.cmd"), "@echo off\r\n");
+        File.WriteAllText(Path.Combine(_folder, "script.bat"), "@echo off\r\n");
+        var tool = Tool("tool");
+
+        Assert.False(Runner.CanRun(Path.Combine(_folder, "script.cmd")));
+        Assert.False(Runner.CanRun(Path.Combine(_folder, "script")));
+        Assert.False(Runner.CanRun("~/script.bat"));
+        Assert.True(Runner.CanRun(Path.Combine(_folder, "tool")));
+        Assert.True(Runner.CanRun("~\\tool"));
+        Assert.True(Runner.CanRun(tool));
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => Runner.Start(new ProgramCommand { Program = Path.Combine(_folder, "script.cmd") }));
+    }
+
+    // Gone, or only waiting to be collected.
+    private static bool IsGone(int number)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var process = Process.GetProcessById(number);
+                return process.HasExited;
+            }
+            catch (ArgumentException)
+            {
+                return true;
+            }
+        }
+
+        var state = $"/proc/{number}/stat";
+        return !File.Exists(state) || File.ReadAllText(state).Contains(") Z", StringComparison.Ordinal);
     }
 }

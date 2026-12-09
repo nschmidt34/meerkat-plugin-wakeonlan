@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -18,8 +20,61 @@ public sealed class MachineInspector(
     Func<string, CancellationToken, Task<IPAddress[]>> resolve)
 {
     private const string NeighbourTable = "/proc/net/arp";
+    private static readonly TimeSpan ArpTimeout = TimeSpan.FromSeconds(5);
 
-    public static string ReadSystemNeighbours() => File.Exists(NeighbourTable) ? File.ReadAllText(NeighbourTable) : string.Empty;
+    /// <summary>
+    /// The neighbour table of this computer as text, for <see cref="Answers.ReadNeighbour"/>: <c>/proc/net/arp</c>
+    /// on Linux, the output of <c>arp -a</c> on Windows. Empty where it cannot be read; never throws.
+    /// </summary>
+    public static string ReadSystemNeighbours() => OperatingSystem.IsWindows() ? RunArp() : ReadFile();
+
+    private static string ReadFile()
+    {
+        try
+        {
+            return File.Exists(NeighbourTable) ? File.ReadAllText(NeighbourTable) : string.Empty;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
+        }
+    }
+
+    // The program of the system by its full name, started without a shell and without a window: no folder of PATH
+    // or the current folder decides which "arp" runs.
+    private static string RunArp()
+    {
+        try
+        {
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "arp.exe"))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            start.ArgumentList.Add("-a");
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                return string.Empty;
+            }
+
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(ArpTimeout) || !output.Wait(ArpTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                return string.Empty;
+            }
+
+            return process.ExitCode == 0 ? output.Result : string.Empty;
+        }
+        catch (Exception exception) when (exception is Win32Exception or IOException or InvalidOperationException or NotSupportedException)
+        {
+            return string.Empty;
+        }
+    }
 
     /// <summary>Over SSH while the machine answers, else from the neighbour table of this computer.</summary>
     public async Task<MacReading> ReadMacAsync(SshMachine machine, CancellationToken cancellationToken)
@@ -79,7 +134,8 @@ public sealed class MachineInspector(
         {
             var name = machine.Address.Trim();
             var addresses = IPAddress.TryParse(name, out var literal) ? [literal] : await resolve(name, cancellationToken);
-            var table = readNeighbours();
+            // A program may be run to read it, which is not for the thread of the window.
+            var table = await Task.Run(readNeighbours, cancellationToken);
             return addresses
                 .Where(address => address.AddressFamily == AddressFamily.InterNetwork)
                 .Select(address => Answers.ReadNeighbour(table, address))

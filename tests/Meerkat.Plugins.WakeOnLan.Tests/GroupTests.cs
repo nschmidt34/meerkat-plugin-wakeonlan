@@ -137,7 +137,7 @@ public class ShutdownTests
         shutdown.Ask();
 
         Assert.True(shutdown.IsAsking);
-        Assert.Equal(("Shut down all of Lab?", "Runs on this computer: /opt/fake/lab-down", "Shut down"), (shutdown.Question, shutdown.Detail, shutdown.ConfirmText));
+        Assert.Equal(("Shut down all of Lab?", $"Runs on this computer: {Fake.Program("lab-down")}", "Shut down"), (shutdown.Question, shutdown.Detail, shutdown.ConfirmText));
         Assert.Empty(setup.Programs.Started);
 
         shutdown.Cancel();
@@ -205,14 +205,14 @@ public class ShutdownTests
     public void AProgramThatCannotBeStarted_IsSaidSo()
     {
         var setup = Lab.Setup().Start();
-        setup.Programs.Failure = new FileNotFoundException("There is no program at /opt/fake/lab-down.");
+        setup.Programs.Failure = new FileNotFoundException($"There is no program at {Fake.Program("lab-down")}.");
         var shutdown = setup.Group().Shutdown;
         shutdown.Ask();
 
         shutdown.ConfirmCommand.Execute(null);
 
         Assert.Equal(("lab-down could not be started.", true), (shutdown.Run.Text, shutdown.Run.IsFailure));
-        Assert.Equal("There is no program at /opt/fake/lab-down.", shutdown.Run.Output);
+        Assert.Equal($"There is no program at {Fake.Program("lab-down")}.", shutdown.Run.Output);
         Assert.Single(setup.Log);
     }
 
@@ -403,7 +403,7 @@ public class LeftOverTests
 
 public class MachineShutdownTests
 {
-    private static readonly ProgramCommand TowerDown = new() { Program = "/opt/fake/lab-down", Arguments = ["tower"] };
+    private static readonly ProgramCommand TowerDown = new() { Program = Fake.Program("lab-down"), Arguments = ["tower"] };
 
     private static Setup Setup() => new Setup(configure: entry => entry.ShutdownProgram = TowerDown).Start();
 
@@ -411,21 +411,21 @@ public class MachineShutdownTests
     public async Task Machine_WithAProgram_OffersToShutDownWhileItIsOn_AfterAsking()
     {
         var setup = Setup();
-        Assert.Equal(["wake"], setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: false)).Select(action => action.Id));
-        Assert.Empty(setup.Widget.GetMachineActions(new WidgetMachine("relay", "pi", IsOnline: true)));
+        Assert.Equal(["wake"], setup.App.For(new WidgetMachine("tower", "tower", IsOnline: false)).Select(action => action.Id));
+        Assert.Empty(setup.App.For(new WidgetMachine("relay", "pi", IsOnline: true)));
 
-        var actions = setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: true));
+        var actions = setup.App.For(new WidgetMachine("tower", "tower", IsOnline: true));
 
         Assert.Equal(["wake", "shutdown"], actions.Select(action => action.Id));
         var shutdown = actions[1];
         Assert.Equal(("Shut down …", "Shut down server", false), (shutdown.Title, shutdown.SearchTitle, shutdown.ShowOnOfflineCard));
         var confirmation = shutdown.Confirm!(null)!;
-        Assert.Equal(("Shut down tower?", "Runs on this computer: /opt/fake/lab-down tower"), (confirmation.Question, confirmation.Detail));
+        Assert.Equal(("Shut down tower?", $"Runs on this computer: {Fake.Program("lab-down")} tower"), (confirmation.Question, confirmation.Detail));
         Assert.Empty(setup.Programs.Started);
 
         var running = shutdown.Run(null, CancellationToken.None);
         Assert.False(running.IsCompleted);
-        Assert.Equal(["wake"], setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: true)).Select(action => action.Id));
+        Assert.Equal(["wake"], setup.App.For(new WidgetMachine("tower", "tower", IsOnline: true)).Select(action => action.Id));
         Assert.Single(setup.Programs.Started).Finish(4, "denied");
         var result = await running;
 
@@ -456,7 +456,7 @@ public class MachineShutdownTests
 
         tower.ShutdownProgramText = "lab-down";
 
-        Assert.Equal("'lab-down' is not a full path such as /usr/local/bin/name or ~/.local/bin/name.", tower.Error);
+        Assert.Equal($"'lab-down' is not a full path such as {ProgramCommand.FullPathExample}.", tower.Error);
         Assert.Null(setup.Stored().ShutdownProgram);
         Assert.False(tower.Shutdown.IsAvailable);
 
@@ -601,7 +601,7 @@ public class GroupSettingsTests
         var group = setup.Group();
 
         group.ShutdownProgramText = "lab down";
-        Assert.Equal("'lab down' is not a full path such as /usr/local/bin/name or ~/.local/bin/name.", group.Error);
+        Assert.Equal($"'lab down' is not a full path such as {ProgramCommand.FullPathExample}.", group.Error);
         Assert.Equal(Lab.Down, setup.StoredGroup().ShutdownProgram);
 
         group.ShutdownProgramText = Lab.Down.Program;
@@ -630,9 +630,9 @@ public class GroupSettingsTests
 
         group.ShutdownProgramText = "~/bin/lab-down";
         group.ShutdownArgumentsText = "a b\n$(x); rm";
-        group.CheckProgramText = "/opt/fake/lab-down";
+        group.CheckProgramText = Fake.Program("lab-down");
         group.CheckArgumentsText = "--check";
-        group.WakeProgramText = "/opt/fake/lab-up";
+        group.WakeProgramText = Fake.Program("lab-up");
 
         var stored = setup.StoredGroup();
         Assert.Equal(["a b", "$(x); rm"], stored.ShutdownProgram!.Arguments);

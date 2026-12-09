@@ -6,6 +6,7 @@
   <Description>Wakes your machines alone or in groups with Wake-on-LAN and shuts them down with a program of your own.</Description>
   <Repository>https://github.com/nschmidt34/meerkat-plugin-wakeonlan</Repository>
   <Platforms>
+    <Platform>windows</Platform>
     <Platform>linux</Platform>
   </Platforms>
   <Contracts>2</Contracts>

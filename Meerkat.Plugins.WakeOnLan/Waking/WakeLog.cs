@@ -33,19 +33,28 @@ public sealed class WakeLog
     /// <summary>The newest first.</summary>
     public IReadOnlyList<WakeLogEntry> Entries => _entries;
 
-    /// <summary>Where the state of programs belongs on Linux.</summary>
-    public static string DefaultPath
-    {
-        get
-        {
-            var state = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-            if (string.IsNullOrEmpty(state) || !Path.IsPathRooted(state))
-            {
-                state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
-            }
+    /// <summary>
+    /// Where the state of programs belongs: below <c>$XDG_STATE_HOME</c> or <c>~/.local/state</c> on Linux, in the
+    /// local application data of the user (<c>%LOCALAPPDATA%</c>) on Windows.
+    /// </summary>
+    public static string DefaultPath =>
+        PathIn(
+            OperatingSystem.IsWindows(),
+            Environment.GetEnvironmentVariable("XDG_STATE_HOME"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
 
-            return Path.Combine(state, "Meerkat", "wakeonlan.log");
+    /// <param name="stateHome">What <c>XDG_STATE_HOME</c> says, where it says a full path; only used off Windows.</param>
+    internal static string PathIn(bool isWindows, string? stateHome, string home, string localAppData)
+    {
+        if (isWindows)
+        {
+            // Where the system keeps what an application writes and does not move with the user.
+            return Path.Combine(localAppData.Length > 0 ? localAppData : Path.Combine(home, "AppData", "Local"), "Meerkat", "wakeonlan.log");
         }
+
+        var state = string.IsNullOrEmpty(stateHome) || !Path.IsPathRooted(stateHome) ? Path.Combine(home, ".local", "state") : stateHome;
+        return Path.Combine(state, "Meerkat", "wakeonlan.log");
     }
 
     public void Add(string machine, string text, bool isFailure = false)
