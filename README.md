@@ -228,8 +228,8 @@ described below was before the move**, with a build against the draft pull reque
 app.
 
 **Since the port to Windows** the automated tests were also run on Windows, which includes starting small test
-programs through `CreateProcess` and reading a sample of the output of `arp -a`. The plugin was never loaded into
-Meerkat on Windows, and nothing there woke or shut down a real machine.
+programs through `CreateProcess` and reading a sample of the output of `arp -a`. The plugin, built from this source, was loaded by
+Meerkat 2.7.0 on Windows and showed its tab, and nothing there woke or shut down a real machine.
 
 **Automated tests** run without a display and reach no machine. SSH, the sending of packets, the programs and
 the clock are stand-ins, and the settings and the secret store are kept in memory. A few tests are more real:
