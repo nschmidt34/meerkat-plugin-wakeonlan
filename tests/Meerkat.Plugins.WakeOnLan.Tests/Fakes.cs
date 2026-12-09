@@ -298,7 +298,7 @@ internal sealed class Setup
 {
     public const string Mac = "aa:bb:cc:dd:ee:ff";
 
-    public Setup(string? mac = Mac, Action<WakeMachineSettings>? configure = null, Action<FakeStore>? arrange = null, bool isLinux = true)
+    public Setup(string? mac = Mac, Action<WakeMachineSettings>? configure = null, Action<FakeStore>? arrange = null, bool isSupported = true)
     {
         Machines = new MachineRegistry(Store, Store);
         Machines.Save(new SshMachine { Id = "tower", Name = "tower", Address = "tower.example.internal", User = "meerkat" });
@@ -317,7 +317,7 @@ internal sealed class Setup
             () => Neighbours,
             (_, _) => Task.FromResult(Resolved),
             Programs)
-        { IsLinux = isLinux });
+        { IsSupported = isSupported });
     }
 
     public FakeStore Store { get; } = new();

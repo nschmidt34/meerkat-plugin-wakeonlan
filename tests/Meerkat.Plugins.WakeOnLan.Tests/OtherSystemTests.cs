@@ -3,19 +3,19 @@ using Meerkat.Abstractions;
 
 namespace Meerkat.Plugins.WakeOnLan.Tests;
 
-/// <summary>Meerkat loads a plugin on every system it runs on; this one says there that it needs Linux.</summary>
+/// <summary>Meerkat loads a plugin on every system it runs on; this one says there that it needs Linux or Windows.</summary>
 public class OtherSystemTests
 {
     [Fact]
-    public Task OnAnotherSystem_SaysItNeedsLinux_AndOffersNothing() => Headless.Run(async () =>
+    public Task OnAnotherSystem_SaysItNeedsLinuxOrWindows_AndOffersNothing() => Headless.Run(async () =>
     {
-        var setup = new Setup(isLinux: false);
+        var setup = new Setup(isSupported: false);
         IOverlayWidget widget = setup.Widget;
 
         await widget.StartAsync(CancellationToken.None);
 
-        Assert.Equal(("needs Linux", WidgetSeverity.Warning), (widget.Status!.Summary, widget.Status.Severity));
-        Assert.Contains("Linux only", Assert.IsType<TextBlock>(widget.View).Text, StringComparison.Ordinal);
+        Assert.Equal(("needs Linux or Windows", WidgetSeverity.Warning), (widget.Status!.Summary, widget.Status.Severity));
+        Assert.Contains("Linux and Windows only", Assert.IsType<TextBlock>(widget.View).Text, StringComparison.Ordinal);
         Assert.Null(widget.HeaderView);
         Assert.Null(widget.SettingsPage);
         Assert.Empty(widget.Actions);

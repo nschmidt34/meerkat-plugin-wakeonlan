@@ -50,7 +50,11 @@ internal static class Answers
         return new CardReading(device, values.ContainsKey("wireless"), address);
     }
 
-    /// <summary>The address the neighbour table of Linux, /proc/net/arp, has for an IPv4 address.</summary>
+    /// <summary>
+    /// The address that the neighbour table of this computer has for an IPv4 address: <c>/proc/net/arp</c> on
+    /// Linux, the output of <c>arp -a</c> on Windows. Both are read by what a line looks like, not by the system
+    /// that reads them, so that either can be tried anywhere.
+    /// </summary>
     public static PhysicalAddress? ReadNeighbour(string table, IPAddress address)
     {
         if (address.AddressFamily != AddressFamily.InterNetwork)
@@ -58,21 +62,34 @@ internal static class Answers
             return null;
         }
 
-        // IP address, HW type, flags, HW address, mask, device
         var found = table.Split('\n')
-            .Skip(1)
-            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Where(fields => fields.Length >= 6
-                && fields[0] == address.ToString()
-                && fields[2].StartsWith("0x", StringComparison.Ordinal)
-                && (Convert.ToInt32(fields[2], 16) & CompleteEntry) != 0)
-            .Select(fields => MagicPacket.TryParseMacAddress(fields[3], out var mac) && IsCard(mac) ? mac : null)
+            .Select(line => line.Split([' ', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries))
+            .Select(fields => ReadNeighbourLine(fields, address))
             .OfType<PhysicalAddress>()
             .Distinct()
             .ToList();
 
         // Two answers for one address are no answer.
         return found.Count == 1 ? found[0] : null;
+    }
+
+    // Linux: IP address, HW type, flags, HW address, mask, device; only an entry with the flag "complete" counts.
+    // Windows: Internet address, Physical address, Type; an entry that is no card is left out as below.
+    private static PhysicalAddress? ReadNeighbourLine(string[] fields, IPAddress address)
+    {
+        if (fields.Length < 3 || fields[0] != address.ToString())
+        {
+            return null;
+        }
+
+        if (fields.Length >= 6 && fields[2].StartsWith("0x", StringComparison.Ordinal))
+        {
+            return (Convert.ToInt32(fields[2], 16) & CompleteEntry) != 0 && MagicPacket.TryParseMacAddress(fields[3], out var linux) && IsCard(linux)
+                ? linux
+                : null;
+        }
+
+        return MagicPacket.TryParseMacAddress(fields[1], out var windows) && IsCard(windows) ? windows : null;
     }
 
     /// <summary>What can be said about Wake-on-LAN from what a machine told, without claiming more.</summary>
