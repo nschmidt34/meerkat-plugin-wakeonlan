@@ -20,7 +20,7 @@ public class OtherSystemTests
         Assert.Null(widget.SettingsPage);
         Assert.Empty(widget.Actions);
         Assert.Empty(widget.Hotkeys);
-        Assert.Empty(widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: false)));
+        Assert.Empty(setup.App.For(new WidgetMachine("tower", "tower", IsOnline: false)));
         Assert.Empty(setup.Sender.Sent);
         await widget.StopAsync(CancellationToken.None);
     });

@@ -26,7 +26,8 @@ see `.github/workflows/release.yml`.
 - Nothing is run with root and nothing is changed on a machine.
 - A SecureOn password lives in the secret store only: not in settings, logs, messages or command lines.
 - Never write the settings of the Server widget; its section is read once, for address fields to copy.
-- Do not change the id of the widget (`wol`) or of its machine action (`wake`).
+- Do not change the id of the widget (`wol`) or of its machine action (`wake`). The actions for machines are added
+  through `IMeerkatApp.Machines.Actions` while the widget runs and taken back when it stops.
 - Meerkat creates the widget with the services of its shell: keep one public constructor that asks for
   those only.
 - Meerkat brings the contracts, Avalonia and the toolkit; they are built against, not copied. Keep the

@@ -11,7 +11,7 @@
 
     <!-- What Meerkat brings; the plugin is built against the same versions. -->
     <AvaloniaVersion>12.2.1</AvaloniaVersion>
-    <ContractsVersion>2.0.0</ContractsVersion>
+    <ContractsVersion>2.3.0</ContractsVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
 
     <!--

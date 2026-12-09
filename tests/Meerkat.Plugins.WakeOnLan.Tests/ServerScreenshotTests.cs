@@ -42,7 +42,7 @@ public partial class ScreenshotTests
         server.Overlay.Set(isVisible: false, isPanelOpen: false);
         var widget = new ServerWidgetViewModel(
             new DemoProbe(), new ServerSettingsSource(server.Store, server.Machines), server.Overlay, server.Overlay, server.Clock,
-            machineActions: new ServerWidgetTests.Offers(server.Widget));
+            machineActions: server.App);
         widget.Start();
         foreach (var host in widget.Hosts.ToList())
         {

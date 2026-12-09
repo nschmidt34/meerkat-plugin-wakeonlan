@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Meerkat.Abstractions;
+using Meerkat.Abstractions.Notes;
 using Meerkat.Plugins.WakeOnLan.Net;
 using Meerkat.Plugins.WakeOnLan.Power;
 using Meerkat.Plugins.WakeOnLan.Programs;
@@ -43,6 +44,78 @@ internal sealed class FakeOverlay : IOverlayState, IOverlayCommands
 
     public void OpenUrl(Uri url)
     {
+    }
+}
+
+/// <summary>
+/// What Meerkat opens to a plugin for the machines of the shared list: collects the actions added through it and
+/// answers for a machine as the shell does, so that a widget that shows machines can be given this.
+/// </summary>
+internal sealed class FakeApp : IMeerkatApp, IMeerkatMachines, IMachineActions
+{
+    /// <summary>The name a plugin has in the menu of a machine.</summary>
+    public const string Owner = "Meerkat.Plugins.WakeOnLan";
+
+    private readonly List<MachineAction> _added = [];
+
+    public event EventHandler? Changed;
+
+    public IMeerkatReports Reports => throw new NotSupportedException();
+
+    public IMeerkatNotes Notes => throw new NotSupportedException();
+
+    public IMeerkatMachines Machines => this;
+
+    public IMachineActions Actions => this;
+
+    /// <summary>Everything that was added and is not taken back.</summary>
+    public IReadOnlyList<MachineAction> Added => _added;
+
+    public IDisposable Add(MachineAction action)
+    {
+        var known = _added.FindIndex(other => other.Id == action.Id);
+        if (known >= 0)
+        {
+            _added[known] = action;
+        }
+        else
+        {
+            _added.Add(action);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new Withdrawal(() =>
+        {
+            if (_added.Remove(action))
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
+    /// <summary>Raised as the shell does when a widget reported a change.</summary>
+    public void Refresh() => Changed?.Invoke(this, EventArgs.Empty);
+
+    public IReadOnlyList<WidgetMachineActionOffer> ActionsFor(WidgetMachine machine) =>
+        [.. _added.Where(action => action.AppliesTo?.Invoke(machine) ?? true).Select(action => new WidgetMachineActionOffer(Owner, Bind(action, machine)))];
+
+    /// <summary>The actions for a machine as a widget that shows it sees them.</summary>
+    public IReadOnlyList<WidgetMachineAction> For(WidgetMachine machine) => [.. ActionsFor(machine).Select(offer => offer.Action)];
+
+    private static WidgetMachineAction Bind(MachineAction action, WidgetMachine machine) => new()
+    {
+        Id = action.Id,
+        Title = action.Label,
+        ShowOnOfflineCard = action.ShowOnOfflineCard,
+        SearchTitle = action.SearchLabel,
+        Confirm = action.Confirm is { } confirm ? choice => confirm(machine, choice) : null,
+        RunningText = action.RunningText is { } runningText ? choice => runningText(machine, choice) : null,
+        Run = (choice, cancellationToken) => action.Run(machine, choice, cancellationToken),
+    };
+
+    private sealed class Withdrawal(Action withdraw) : IDisposable
+    {
+        public void Dispose() => withdraw();
     }
 }
 
@@ -236,7 +309,7 @@ internal sealed class Setup
 
         // Before the widget exists, which reads its settings as it is made.
         arrange?.Invoke(Store);
-        Widget = new WakeOnLanWidget(Store, Store, Overlay, Overlay, Ssh, Machines, new Surroundings(
+        Widget = new WakeOnLanWidget(Store, Store, Overlay, Overlay, Ssh, Machines, App, new Surroundings(
             Sender,
             Clock,
             Clock.Delay,
@@ -248,6 +321,8 @@ internal sealed class Setup
     }
 
     public FakeStore Store { get; } = new();
+
+    public FakeApp App { get; } = new();
 
     public FakeSsh Ssh { get; } = new();
 

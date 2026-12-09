@@ -411,10 +411,10 @@ public class MachineShutdownTests
     public async Task Machine_WithAProgram_OffersToShutDownWhileItIsOn_AfterAsking()
     {
         var setup = Setup();
-        Assert.Equal(["wake"], setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: false)).Select(action => action.Id));
-        Assert.Empty(setup.Widget.GetMachineActions(new WidgetMachine("relay", "pi", IsOnline: true)));
+        Assert.Equal(["wake"], setup.App.For(new WidgetMachine("tower", "tower", IsOnline: false)).Select(action => action.Id));
+        Assert.Empty(setup.App.For(new WidgetMachine("relay", "pi", IsOnline: true)));
 
-        var actions = setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: true));
+        var actions = setup.App.For(new WidgetMachine("tower", "tower", IsOnline: true));
 
         Assert.Equal(["wake", "shutdown"], actions.Select(action => action.Id));
         var shutdown = actions[1];
@@ -425,7 +425,7 @@ public class MachineShutdownTests
 
         var running = shutdown.Run(null, CancellationToken.None);
         Assert.False(running.IsCompleted);
-        Assert.Equal(["wake"], setup.Widget.GetMachineActions(new WidgetMachine("tower", "tower", IsOnline: true)).Select(action => action.Id));
+        Assert.Equal(["wake"], setup.App.For(new WidgetMachine("tower", "tower", IsOnline: true)).Select(action => action.Id));
         Assert.Single(setup.Programs.Started).Finish(4, "denied");
         var result = await running;
 

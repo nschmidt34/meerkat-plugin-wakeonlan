@@ -29,6 +29,9 @@ public sealed class WakeOnLanWidget : IOverlayWidget
     private readonly ProgramService _programs;
     private readonly PowerService _power;
     private readonly IOverlayCommands _overlayCommands;
+    private readonly IMeerkatApp _app;
+    private readonly List<IDisposable> _offered = [];
+    private readonly Dictionary<string, ProgramCommand> _asked = [];
     private readonly WakeService _service;
     private readonly WakeViewModel _viewModel;
     private readonly WakeSettingsPage _settingsPage;
@@ -43,8 +46,9 @@ public sealed class WakeOnLanWidget : IOverlayWidget
         IOverlayState overlayState,
         IOverlayCommands overlayCommands,
         ISshClient ssh,
-        MachineRegistry machines)
-        : this(settingsStore, secretStore, overlayState, overlayCommands, ssh, machines, Surroundings.System)
+        MachineRegistry machines,
+        IMeerkatApp app)
+        : this(settingsStore, secretStore, overlayState, overlayCommands, ssh, machines, app, Surroundings.System)
     {
     }
 
@@ -55,12 +59,14 @@ public sealed class WakeOnLanWidget : IOverlayWidget
         IOverlayCommands overlayCommands,
         ISshClient ssh,
         MachineRegistry machines,
+        IMeerkatApp app,
         Surroundings surroundings)
     {
         _isLinux = surroundings.IsLinux;
         var settings = new WakeSettingsSource(settingsStore, secretStore);
         _settings = settings;
         _overlayCommands = overlayCommands;
+        _app = app;
         var log = new WakeLog(surroundings.LogPath, surroundings.Time);
         _service = new WakeService(settings, machines, ssh, surroundings.Sender, log, surroundings.Time, surroundings.Delay);
         var inspector = new MachineInspector(ssh, machines, surroundings.ReadNeighbours, surroundings.Resolve);
@@ -207,44 +213,64 @@ public sealed class WakeOnLanWidget : IOverlayWidget
 
     internal ProgramService Programs => _programs;
 
-    // Offered whether the machine answers or not: one that is taken for off may only be slow, and the widget
-    // showing it decides where a button for it helps.
-    public IReadOnlyList<WidgetMachineAction> GetMachineActions(WidgetMachine machine)
+    // Added while the widget runs, taken back when it stops: a widget that is switched off offers nothing.
+    // Wake is offered whether the machine answers or not: one that is taken for off may only be slow, and the
+    // widget showing it decides where a button for it helps.
+    private void OfferMachineActions()
     {
-        var actions = new List<WidgetMachineAction>();
-        if (!_service.IsEnabled)
+        WithdrawMachineActions();
+        var actions = _app.Machines.Actions;
+        _offered.Add(actions.Add(new MachineAction
         {
-            return actions;
-        }
+            Id = WakeActionId,
+            Label = "Wake",
+            SearchLabel = "Wake server",
+            ShowOnOfflineCard = true,
+            AppliesTo = machine => _service.IsEnabled && _service.CanWake(machine.Id),
+            Run = (machine, _, cancellationToken) => _service.WakeAsync(machine.Id, cancellationToken),
+        }));
 
-        if (_service.CanWake(machine.Id))
+        _offered.Add(actions.Add(new MachineAction
         {
-            actions.Add(new WidgetMachineAction
-            {
-                Id = WakeActionId,
-                Title = "Wake",
-                SearchTitle = "Wake server",
-                ShowOnOfflineCard = true,
-                Run = (_, cancellationToken) => _service.WakeAsync(machine.Id, cancellationToken),
-            });
-        }
-
-        var target = PowerTarget.Machine(machine.Id);
-        if (machine.IsOnline && !_programs.IsRunning(target.ShutdownKey) && _power.PlanFor(target) is { } plan)
-        {
-            actions.Add(new WidgetMachineAction
-            {
-                Id = ShutdownActionId,
-                Title = "Shut down …",
-                SearchTitle = "Shut down server",
-                Confirm = _ => plan.Confirmation(isGroup: false),
-                RunningText = _ => $"{plan.Program.Name()} is running …",
-                Run = (_, cancellationToken) => _power.ShutDownAsync(target, plan.Program, cancellationToken),
-            });
-        }
-
-        return actions;
+            Id = ShutdownActionId,
+            Label = "Shut down …",
+            SearchLabel = "Shut down server",
+            AppliesTo = machine => _service.IsEnabled
+                && machine.IsOnline
+                && !_programs.IsRunning(PowerTarget.Machine(machine.Id).ShutdownKey)
+                && _power.PlanFor(PowerTarget.Machine(machine.Id)) is not null,
+            Confirm = (machine, _) => AskToShutDown(machine),
+            RunningText = (machine, _) => _power.PlanFor(PowerTarget.Machine(machine.Id)) is { } plan ? $"{plan.Program.Name()} is running …" : "Shutting down …",
+            Run = (machine, _, cancellationToken) => ShutDownAsync(machine, cancellationToken),
+        }));
     }
+
+    private void WithdrawMachineActions()
+    {
+        _offered.ForEach(offered => offered.Dispose());
+        _offered.Clear();
+        _asked.Clear();
+    }
+
+    // The command the user is shown is the one that is run: a program that was changed while the question
+    // was open is refused by the power service.
+    private WidgetActionConfirmation? AskToShutDown(WidgetMachine machine)
+    {
+        if (_power.PlanFor(PowerTarget.Machine(machine.Id)) is not { } plan)
+        {
+            _asked.Remove(machine.Id);
+            return null;
+        }
+
+        _asked[machine.Id] = plan.Program;
+        return plan.Confirmation(isGroup: false);
+    }
+
+    // Without a question before it nothing is run: there would be no command the user was shown.
+    private Task<WidgetActionResult> ShutDownAsync(WidgetMachine machine, CancellationToken cancellationToken) =>
+        _asked.Remove(machine.Id, out var shown)
+            ? _power.ShutDownAsync(PowerTarget.Machine(machine.Id), shown, cancellationToken)
+            : Task.FromResult(WidgetActionResult.Failure("Nothing was run: the shutdown program was not shown first."));
 
     // With a check, the question has to show what it wrote, which takes a while: it is asked on the tab. Without
     // one the action search asks itself and follows the program to its end.
@@ -290,6 +316,7 @@ public sealed class WakeOnLanWidget : IOverlayWidget
         }
 
         _service.IsEnabled = true;
+        OfferMachineActions();
         _viewModel.Start();
         OnChanged(this, EventArgs.Empty);
         return Task.CompletedTask;
@@ -299,6 +326,7 @@ public sealed class WakeOnLanWidget : IOverlayWidget
     {
         // A program that runs is left to finish: ending a shutdown halfway would be worse than not seeing it.
         _viewModel.Stop();
+        WithdrawMachineActions();
         _service.IsEnabled = false;
         _service.StopAll();
         OnChanged(this, EventArgs.Empty);

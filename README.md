@@ -45,18 +45,16 @@ in the packet, as Wake-on-LAN works that way.
 
 ## Requirements
 
-- **Meerkat 2.0.0 or later** (widget contracts 2.x); an earlier Meerkat does not load this plugin. The downloads of
+- **Meerkat 2.7.0 or later** (widget contracts 2.3, as the plugin adds its actions for machines through
+  `IMeerkatApp.Machines`, which came with 2.1); an earlier Meerkat does not load this plugin. The downloads of
   Meerkat are for Windows; on Linux it is built from source, see [Install](#install).
 - **Linux only.** The plugin calls Linux directly: it starts programs with `posix_spawn`, reads `/proc/net/arp` and
   keeps its files in the folders of XDG. Meerkat on another system loads it as well; there the widget says that
   it needs Linux and does nothing.
-- **For what it offers on the Server tab, a Meerkat that shows it.** The plugin hands its actions for a machine to
-  Meerkat through the contracts 2.0, but the Server widget of Meerkat 2.0.0 does not show them yet. *Wake* and *Shut
-  down …* on the Server tab, the *Wake* button on the card of a machine that is off, and both in the action search
-  appear only with a Meerkat whose Server widget does ([issue
-  #46](https://github.com/dominique-boerner/meerkat/issues/46), [pull request
-  #60](https://github.com/dominique-boerner/meerkat/pull/60), not merged when this was written). The plugin's own
-  tab works without that.
+- **What it offers on the Server tab** (*Wake* and *Shut down …* in the menu of a card, the *Wake* button on the
+  card of a machine that is off, and both in the action search) is shown by the Server widget of Meerkat 2.7.0
+  and later. The plugin adds these actions while the widget is switched on and takes them back when it is
+  switched off. The plugin's own tab does not depend on that.
 - The .NET 10 SDK.
 - On this computer:
   - `ssh` (the OpenSSH client);
@@ -101,7 +99,7 @@ Server widget shows what plugins offer for a machine, and are built with
 Meerkat itself, if you do not run it yet (the SDK it asks for is 10.0.404 or later):
 
 ```sh
-git clone --branch v2.0.0 https://github.com/dominique-boerner/meerkat.git
+git clone --branch v2.7.0 https://github.com/dominique-boerner/meerkat.git
 dotnet publish meerkat/src/Meerkat.App -c Release -o ~/meerkat-app
 ~/meerkat-app/Meerkat
 ```
@@ -198,8 +196,9 @@ from this computer.
   temporary files where that is not set), removed when the program ends. If Meerkat quit first, the file stays.
 
 When the plugin first reads its settings, it also looks into the section of the Server widget for
-`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. Meerkat 2.0.0
-does not write these, so there is normally nothing to copy. The settings of the Server widget are not changed.
+`MacAddress` and `BroadcastAddress` per machine, and copies what it finds, once. Meerkat does not write these
+any more and its Server widget drops them when it stores its own settings, so there is normally nothing to copy.
+The plugin does not change the settings of the Server widget.
 
 ## Pictures
 
