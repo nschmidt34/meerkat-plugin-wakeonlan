@@ -10,11 +10,11 @@ internal static class Lab
     public const string Id = "lab";
     public const string PiMac = "10:22:33:44:55:66";
 
-    public static ProgramCommand Down { get; } = new() { Program = "/opt/fake/lab-down" };
+    public static ProgramCommand Down { get; } = new() { Program = Fake.Program("lab-down") };
 
-    public static ProgramCommand Check { get; } = new() { Program = "/opt/fake/lab-down", Arguments = ["--check"] };
+    public static ProgramCommand Check { get; } = new() { Program = Fake.Program("lab-down"), Arguments = ["--check"] };
 
-    public static ProgramCommand Up { get; } = new() { Program = "/opt/fake/lab-up" };
+    public static ProgramCommand Up { get; } = new() { Program = Fake.Program("lab-up") };
 
     /// <summary>Without waiting for the machines unless asked for, so that only the programs take time.</summary>
     public static Setup Setup(Action<WakeGroupSettings>? configure = null, int waitSeconds = 0, Action<WakeSettings>? arrange = null)
@@ -38,4 +38,12 @@ internal static class Lab
     /// <summary>The MAC addresses the packets were for, in the order they were sent, each once.</summary>
     public static List<string> Woken(this Setup setup) =>
         [.. setup.Sender.Sent.Select(sent => Convert.ToHexString(sent.Packet[6..12])).Distinct()];
+}
+
+/// <summary>Paths of programs that exist nowhere, as full paths on the system the tests run on.</summary>
+internal static class Fake
+{
+    public static string Root => OperatingSystem.IsWindows() ? @"C:\opt\fake" : "/opt/fake";
+
+    public static string Program(string name) => Path.Combine(Root, name);
 }

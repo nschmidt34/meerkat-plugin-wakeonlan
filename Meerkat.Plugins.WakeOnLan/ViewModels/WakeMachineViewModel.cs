@@ -491,7 +491,7 @@ public sealed partial class WakeMachineViewModel(
 
         if (!string.IsNullOrWhiteSpace(ShutdownProgramText) && !ProgramCommand.IsFullPath(ShutdownProgramText.Trim()))
         {
-            return $"'{ShutdownProgramText.Trim()}' is not a full path such as /usr/local/bin/name or ~/.local/bin/name.";
+            return $"'{ShutdownProgramText.Trim()}' is not a full path such as {ProgramCommand.FullPathExample}.";
         }
 
         return !valid ? "The port is a number from 1 to 65535."

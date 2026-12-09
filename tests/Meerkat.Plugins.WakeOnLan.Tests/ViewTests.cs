@@ -182,7 +182,7 @@ public class ViewTests
         Assert.All(window.All<Button>().Where(button => button.Classes.Contains("shutdown") || button.Classes.Contains("wake")),
             button => Assert.False(button.IsEffectivelyVisible));
         Assert.All(window.All<ShutdownView>(), view => Assert.False(view.IsEffectivelyVisible));
-        Assert.Equal("/opt/fake/lab-down", group.Classed<TextBox>("shutdownProgram").Text);
+        Assert.Equal(Fake.Program("lab-down"), group.Classed<TextBox>("shutdownProgram").Text);
 
         var boxes = group.All<CheckBox>().ToList();
         Assert.Equal(["1. pi", "2. tower"], boxes.Select(box => box.Content));
@@ -196,10 +196,10 @@ public class ViewTests
 
         var path = group.Classed<TextBox>("checkProgram");
         path.Focus();
-        path.Text = "/opt/fake/lab-check";
+        path.Text = Fake.Program("lab-check");
         group.Classed<TextBox>("groupName").Focus();
         Headless.Settle();
-        Assert.Equal("/opt/fake/lab-check", setup.StoredGroup().CheckProgram?.Program);
+        Assert.Equal(Fake.Program("lab-check"), setup.StoredGroup().CheckProgram?.Program);
 
         window.Classed<TextBox>("newGroupName").Text = "Desk";
         Headless.Settle();

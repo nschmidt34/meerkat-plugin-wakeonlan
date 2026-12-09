@@ -356,5 +356,5 @@ internal sealed record Surroundings(
         WakeLog.DefaultPath,
         MachineInspector.ReadSystemNeighbours,
         Dns.GetHostAddressesAsync,
-        new LinuxProgramRunner());
+        new ProgramRunner());
 }

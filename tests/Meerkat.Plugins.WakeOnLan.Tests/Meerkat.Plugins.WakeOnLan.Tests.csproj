@@ -35,5 +35,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Meerkat.Plugins.WakeOnLan/Meerkat.Plugins.WakeOnLan.csproj" />
+    <!-- The stand-in program that the tests of the runner start; built next to the tests. -->
+    <ProjectReference Include="../Meerkat.Plugins.WakeOnLan.TestTool/Meerkat.Plugins.WakeOnLan.TestTool.csproj" />
   </ItemGroup>
 </Project>
