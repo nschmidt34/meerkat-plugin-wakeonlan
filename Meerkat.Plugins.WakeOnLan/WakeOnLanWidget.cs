@@ -98,9 +98,11 @@ public sealed class WakeOnLanWidget : IOverlayWidget
 
     Control? IOverlayWidget.HeaderView => _isSupported ? HeaderView : null;
 
+#pragma warning disable CS0618 // Meerkat still shows such a page; moving to IOverlayWidget.Settings is open.
     public IWidgetSettingsPage SettingsPage => _settingsPage;
 
     IWidgetSettingsPage? IOverlayWidget.SettingsPage => _isSupported ? SettingsPage : null;
+#pragma warning restore CS0618
 
     /// <summary>Only while a program runs or a machine is being waited for.</summary>
     public WidgetStatus? Status

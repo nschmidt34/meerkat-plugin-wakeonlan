@@ -17,7 +17,9 @@ public class OtherSystemTests
         Assert.Equal(("needs Linux or Windows", WidgetSeverity.Warning), (widget.Status!.Summary, widget.Status.Severity));
         Assert.Contains("Linux and Windows only", Assert.IsType<TextBlock>(widget.View).Text, StringComparison.Ordinal);
         Assert.Null(widget.HeaderView);
+#pragma warning disable CS0618 // The old kind of settings page, which this plugin still returns.
         Assert.Null(widget.SettingsPage);
+#pragma warning restore CS0618
         Assert.Empty(widget.Actions);
         Assert.Empty(widget.Hotkeys);
         Assert.Empty(setup.App.For(new WidgetMachine("tower", "tower", IsOnline: false)));
